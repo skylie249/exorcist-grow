@@ -1,0 +1,17 @@
+{
+  "name": "꼬마 퇴마사 키우기",
+  "short_name": "꼬마 퇴마사",
+  "description": "귀여운 요괴를 부적으로 정화해서 친구로 만드는 방치형 성장 게임",
+  "lang": "ko",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#3b2a5c",
+  "theme_color": "#3b2a5c",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+    {"src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
