@@ -18,5 +18,11 @@
 - `sw.js` 오프라인 저장. 게임을 고치면 `VERSION`을 올려야 새 버전이 받아져요
 - 저장: 브라우저 localStorage `exorcistGrow.v1`
 
+## 새 버전과 저장 기록
+- `index.html`의 `SAVE_V`(저장 형식 버전)가 같으면 새 버전을 올려도 진행은 그대로 이어져요. 새로 생긴 항목은 기본값으로 채워져요.
+- 예전 저장과 맞지 않게 바꿀 때는 `SAVE_V`를 올려요. 옮길 수 있으면 `MIGRATE[예전 버전]`에 변환 함수를 넣고, 없으면 처음부터 시작해요. 이때 예전 저장은 `exorcistGrow.v1.old`에 백업돼요.
+- 저장이 망가져 있어도 처음부터 시작하고 아이에게 안내 창을 보여 줘요.
+- 새 버전 파일을 받으면 "새 버전을 받았어요" 알림이 떠요. 다시 열면 바뀌어요. 화면에 보이는 버전은 `GAME_VER`이고 설정 창에서 볼 수 있어요.
+
 ## 배포
 GitHub Settings > Pages에서 main 브랜치 / root를 고르면 https://skylie249.github.io/exorcist-grow/ 에서 열려요.

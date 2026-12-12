@@ -156,6 +156,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
   <p><button class="btn sec" id="musBtn"></button><button class="btn sec" id="sfxBtn"></button></p>
   <p><button class="btn sec" id="guideBtn2">게임 방법</button></p>
   <p class="s">PC: 클릭·스페이스바 = 부적 던지기, 1·2·3 = 스킬, B = 보스 도전</p>
+  <p class="s" id="verTxt"></p>
   <p><button class="btn" id="setClose">계속하기</button></p>
   <p><button class="btn sec" id="resetBtn" style="font-size:.85rem">처음부터 다시 하기</button></p>
 </div></div>
@@ -250,11 +251,41 @@ const BOSS_TIME = 30;
 
 // ---------- 저장 ----------
 function fresh() {
-  return {v:1, name:'', partner:'gecko', pnames:{}, orbs:0, stars:0, stage:1, wave:1, maxStage:1, best:1, farm:false,
+  return {v:SAVE_V, name:'', partner:'gecko', pnames:{}, orbs:0, stars:0, stage:1, wave:1, maxStage:1, best:1, farm:false,
     up:{tap:0, par:1, crit:0, luck:0}, dex:{}, purified:0, prestiges:0, music:true, sfx:true, last:Date.now(), started:false, guide:false, amt:1, cds:{}};
 }
-let S = fresh();
-try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); S.up = Object.assign(fresh().up, S.up); } catch (e) {}
+// 게임 버전과 저장 형식 버전
+// - 새 버전을 올려도 SAVE_V가 같으면 진행(localStorage)은 그대로 이어져요. 새로 생긴 항목은 fresh()의 기본값으로 채워져요.
+// - 예전 저장과 맞지 않게 바꿨다면 SAVE_V를 올려요. 옮길 수 있으면 MIGRATE[예전 버전]에 변환을 넣고,
+//   변환이 없거나 저장이 망가졌으면 처음부터 시작해요(예전 저장은 exorcistGrow.v1.old에 백업).
+const GAME_VER = '1.4';
+const SAVE_V = 1;
+const MIGRATE = {
+  // 예: 1: s => { s.newThing = 0; s.v = 2; return s; },
+};
+const num = (x, min) => typeof x === 'number' && isFinite(x) && x >= (min ?? 0);
+function validSave(s) {
+  return s && typeof s === 'object' && num(s.orbs) && num(s.stars) && num(s.stage, 1) && num(s.wave, 1) && s.wave <= 10 && num(s.maxStage, 1)
+    && s.up && ['tap', 'par', 'crit', 'luck'].every(k => num(s.up[k])) && PARTNERS[s.partner] && s.dex && typeof s.dex === 'object';
+}
+let S = fresh(), saveNotice = '';
+(function load() {
+  let raw = null; try { raw = localStorage.getItem(SAVE_KEY); } catch (e) {}
+  if (!raw) return;
+  let s = null;
+  try {
+    s = JSON.parse(raw); let v = s.v || 1;
+    while (v < SAVE_V && MIGRATE[v]) { s = MIGRATE[v](s); v = s.v; }
+    if (v === SAVE_V) { s = Object.assign(fresh(), s); s.up = Object.assign(fresh().up, s.up); s.v = SAVE_V; }
+  } catch (e) { s = null; }
+  if (s && s.v === SAVE_V && validSave(s)) { S = s; return; }
+  // 새 버전과 맞지 않는 저장: 백업하고 처음부터
+  try { localStorage.setItem(SAVE_KEY + '.old', raw); } catch (e) {}
+  const keep = (() => { try { const o = JSON.parse(raw); return {music: o.music !== false, sfx: o.sfx !== false}; } catch (e) { return {}; } })();
+  S = Object.assign(fresh(), keep);
+  saveNotice = '게임이 크게 바뀌어서 예전 기록을 이어 갈 수 없어요. 미안해요! 처음부터 다시 시작해요.';
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {}
+})();
 if (S.up.par < 1) S.up.par = 1;
 function save() { S.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
@@ -1145,7 +1176,18 @@ buildSkills(); resize(); updHud();
 buildTitle(); $('o-title').classList.add('show');
 musicSet(TRACKS[regionOf(S.stage)]);
 requestAnimationFrame(t => { lastT = t; frame(t); });
-if ('serviceWorker' in navigator && location.protocol.startsWith('http')) navigator.serviceWorker.register('sw.js').catch(() => {});
+if (saveNotice) msg('새 버전이에요', saveNotice);
+$('verTxt').textContent = `게임 버전 ${GAME_VER} · 진행은 이 기기에 저장돼요`;
+if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+  const hadSW = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.register('sw.js').then(r => r.update()).catch(() => {});
+  // 새 버전 파일을 받아 두면 알려 줘요. 진행은 그대로라서 다시 열기만 하면 돼요.
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (!hadSW) return;
+    if (!S.started || $('o-title').classList.contains('show')) { save(); location.reload(); }
+    else toast('✨ 새 버전을 받았어요! 다시 열면 바뀌어요 (진행은 그대로예요)');
+  });
+}
 
 // 아이콘 만들기용
 window.__icon = (size, mask) => {
