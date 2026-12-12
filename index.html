@@ -243,10 +243,11 @@ const BOSS_TIME = 30;
 // ---------- 저장 ----------
 function fresh() {
   return {v:1, name:'', partner:'gecko', pnames:{}, orbs:0, stars:0, stage:1, wave:1, maxStage:1, best:1, farm:false,
-    up:{tap:0, par:0, crit:0, luck:0}, dex:{}, purified:0, prestiges:0, music:true, sfx:true, last:Date.now(), started:false, guide:false, amt:1, cds:{}};
+    up:{tap:0, par:1, crit:0, luck:0}, dex:{}, purified:0, prestiges:0, music:true, sfx:true, last:Date.now(), started:false, guide:false, amt:1, cds:{}};
 }
 let S = fresh();
 try { const raw = localStorage.getItem(SAVE_KEY); if (raw) S = Object.assign(fresh(), JSON.parse(raw)); S.up = Object.assign(fresh().up, S.up); } catch (e) {}
+if (S.up.par < 1) S.up.par = 1;
 function save() { S.last = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch (e) {} }
 
 // ---------- 공식 ----------
@@ -798,6 +799,7 @@ function setTab(t) {
   renderPanel(); sfx('click');
 }
 document.querySelectorAll('#tabs button').forEach(b => b.onclick = () => { audioInit(); setTab(b.dataset.t); });
+function ga(w) { const c = w.charCodeAt(w.length - 1); return w + (c >= 0xAC00 && c <= 0xD7A3 && (c - 0xAC00) % 28 ? '이가' : '가'); }
 function pname() { return S.pnames[S.partner] || PARTNERS[S.partner].def; }
 function renderPanel() {
   const body = $('body'), sc = body.scrollTop; body.innerHTML = ''; rowUpd = [];
@@ -814,7 +816,7 @@ function renderPanel() {
         const lv = S.up[k];
         b.textContent = `${k === 'par' ? pname() + ' 훈련' : u.name} Lv.${lv}`;
         sp.textContent = k === 'tap' ? `부적 한 장에 ${fmt(tapDmg())} · 25레벨마다 2배!`
-          : k === 'par' ? (lv ? `저절로 초당 ${fmt(parDps())} 정화 · 25레벨마다 2배!` : `${PARTNERS[S.partner].name} ${pname()}가 같이 싸워요!`)
+          : k === 'par' ? (lv ? `저절로 초당 ${fmt(parDps())} 정화 · 25레벨마다 2배!` : `${PARTNERS[S.partner].name} ${ga(pname())} 같이 싸워요!`)
           : k === 'crit' ? `치명타 확률 ${Math.round(critChance() * 100)}% (치명타는 3배)`
           : `영혼구슬 +${Math.round(S.up.luck * 10)}%`;
         if (lv >= u.max) { btn.disabled = true; btn.innerHTML = '최고!'; return; }
@@ -825,7 +827,7 @@ function renderPanel() {
       body.appendChild(row);
     }
     const h = document.createElement('div'); h.className = 'hint';
-    h.textContent = '파트너는 내가 안 눌러도 혼자 싸우고, 게임을 꺼 둔 동안에도 구슬을 모아 둬요.';
+    h.textContent = '파트너는 처음부터 혼자 싸워요. 훈련을 올릴수록 더 빨리 정화하고, 게임을 꺼 둔 동안(최대 8시간)에도 구슬을 더 많이 모아 둬요. 보스를 놓치면 1분 뒤 자동으로 다시 도전해요.';
     body.appendChild(h);
   } else if (tab === 'pet') {
     const g = document.createElement('div'); g.className = 'pgrid';
@@ -883,7 +885,7 @@ function buy(k) {
   S.orbs -= sum; S.up[k] += n; sfx('buy');
   if (k === 'tap' && Math.floor(S.up.tap / 25) > Math.floor((S.up.tap - n) / 25)) toast('📜 부적 힘 2배!');
   if (k === 'par' && Math.floor(S.up.par / 25) > Math.floor((S.up.par - n) / 25)) toast(`🐾 ${pname()} 힘 2배!`);
-  if (k === 'par' && S.up.par === n) toast(`🐾 ${pname()}가 같이 싸우기 시작했어요!`);
+  if (k === 'par' && S.up.par === n) toast(`🐾 ${ga(pname())} 같이 싸우기 시작했어요!`);
   updHud(); rowUpd.forEach(f => f()); saveSoon();
 }
 function confirmPrestige() {
@@ -894,7 +896,7 @@ function confirmPrestige() {
 function doPrestige(gain) {
   const before = rankOf().name;
   S.stars += gain; S.prestiges++; S.orbs = 0; S.stage = 1; S.wave = 1; S.maxStage = 1; S.farm = false;
-  S.up = {tap:0, par:0, crit:0, luck:0}; S.cds = {}; buffs = {rain:0, bell:0, luck:0};
+  S.up = {tap:0, par:1, crit:0, luck:0}; S.cds = {}; buffs = {rain:0, bell:0, luck:0};
   sfx('win'); bgCache = null; spawn(); save(); renderPanel(); updHud();
   const after = rankOf().name;
   msg('✨ 승급 완료!', after !== before ? `<b>${after}</b>(으)로 등급이 올랐어요!<br>새 옷이 잘 어울려요.` : `별가루 ${fmt(gain)}개를 받았어요. 더 강해졌어요!`);
@@ -911,23 +913,23 @@ function msg(title, html, btns) {
 
 // ---------- 오프라인 보상 ----------
 function awayGain(sec) {
-  if (S.up.par <= 0 || sec < 30) return 0;
+  if (sec < 30) return 0;
   sec = Math.min(sec, 8 * 3600);
   const L = curL(), dps = parBase(S.up.par) * (1 + 0.15 * S.stars) * (1 + 0.05 * dexCount()) * (S.partner === 'gecko' ? 1.25 : 1);
   const kills = sec * dps / hpOf(L, false);
   const g = (1 + 0.1 * S.up.luck) * (S.partner === 'dog' ? 1.25 : 1) * (1 + 0.15 * S.stars);
-  return Math.floor(kills * goldOf(L, false) * g * 0.5);
+  return Math.floor(kills * goldOf(L, false) * g);
 }
 function giveAway(sec) {
   const g = awayGain(sec); if (g <= 0) return;
   S.orbs += g; updHud(); dirtyPanel = true;
   const m = Math.floor(sec / 60), h = Math.floor(m / 60);
-  msg('다녀왔어요!', `${h ? h + '시간 ' : ''}${m % 60}분 동안 ${pname()}가 혼자 요괴를 정화했어요.<br><b>💠 ${fmt(g)}</b> 영혼구슬을 모아 뒀어요!`);
+  msg('다녀왔어요!', `${h ? h + '시간 ' : ''}${m % 60}분 동안 ${ga(pname())} 혼자 요괴를 정화했어요.<br><b>💠 ${fmt(g)}</b> 영혼구슬을 모아 뒀어요!`);
 }
 let hiddenAt = 0;
 document.addEventListener('visibilitychange', () => {
   if (document.hidden) { hiddenAt = Date.now(); save(); if (AC) AC.suspend(); }
-  else { if (AC && S.started) AC.resume(); if (hiddenAt && S.started) giveAway((Date.now() - hiddenAt) / 1000); hiddenAt = 0; lastT = performance.now(); }
+  else { if (AC && S.started) AC.resume(); if (hiddenAt && S.started && !$('o-title').classList.contains('show')) giveAway((Date.now() - hiddenAt) / 1000); hiddenAt = 0; lastT = performance.now(); }
 });
 window.addEventListener('pagehide', save);
 
@@ -1008,7 +1010,7 @@ function begin() { spawn(); renderPanel(); updHud(); }
 let lastT = performance.now(), hudT = 0;
 function frame(now) {
   let dt = Math.min(0.1, (now - lastT) / 1000); lastT = now; gtime += dt;
-  if (S.started && !document.querySelector('.ov.show')) update(dt);
+  if (S.started && !$('o-title').classList.contains('show') && !$('o-guide').classList.contains('show')) update(dt);
   else if (S.started) {} // 창이 열려 있으면 멈춤
   draw(dt);
   musicTick();
@@ -1021,8 +1023,9 @@ function markTabs() {
   b.innerHTML = '도감' + (markDexNew ? '<span class="dot"></span>' : '');
   r.innerHTML = '승급' + (starsIfPrestige() > 0 ? '<span class="dot"></span>' : '');
 }
-let autoSave = 10;
+let autoSave = 10, farmT = 0;
 function update(dt) {
+  if (S.farm) { farmT += dt; if (farmT > 60) { farmT = 0; toast('👑 보스에게 다시 도전해요!'); bossChallenge(); } } else farmT = 0;
   for (const k in buffs) if (buffs[k] > 0) { buffs[k] -= dt; if (buffs[k] <= 0) { buffs[k] = 0; updStat(); } }
   autoSave -= dt; if (autoSave <= 0) { autoSave = 10; save(); }
   atkAnim = Math.max(0, atkAnim - dt * 5);
