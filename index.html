@@ -99,6 +99,7 @@ input.nm{font:inherit;font-size:1.05rem;border:3px solid #e7c9a6;border-radius:.
 .gp .em{font-size:4rem;flex:none}
 .pg{margin:.4rem 0;font-weight:800;color:#a596cf}
 #rot{display:none}
+input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}
 @media (orientation:portrait){#app{flex-direction:column}#panel{width:auto;height:46%;border-left:0;border-top:4px solid #e7c9a6;padding-right:0}#tabs{padding-top:.4rem}#field #hud{padding-top:max(.4rem,env(safe-area-inset-top))}}
 </style>
 </head>
@@ -157,6 +158,13 @@ input.nm{font:inherit;font-size:1.05rem;border:3px solid #e7c9a6;border-radius:.
   <p class="s">PC: 클릭·스페이스바 = 부적 던지기, 1·2·3 = 스킬, B = 보스 도전</p>
   <p><button class="btn" id="setClose">계속하기</button></p>
   <p><button class="btn sec" id="resetBtn" style="font-size:.85rem">처음부터 다시 하기</button></p>
+</div></div>
+
+<div class="ov" id="o-name"><div class="card">
+  <h2 id="nT">이름 짓기</h2>
+  <p><input class="nm" id="nIn" maxlength="8" autocomplete="off" enterkeyhint="done"></p>
+  <p class="s">8글자까지 쓸 수 있어요</p>
+  <button class="btn" id="nOk">저장</button><button class="btn sec" id="nNo">취소</button>
 </div></div>
 
 <div class="ov" id="o-msg"><div class="card">
@@ -838,7 +846,7 @@ function renderPanel() {
       d.insertAdjacentHTML('beforeend', `<b>${S.pnames[k] || p.def} <small>(${p.name})</small></b><span>${p.ab}</span>`);
       const row = document.createElement('div');
       if (S.partner !== k) { const b = document.createElement('button'); b.className = 'mini'; b.textContent = '함께하기'; b.onclick = () => { S.partner = k; sfx('buy'); renderPanel(); updStat(); saveSoon(); }; row.appendChild(b); }
-      else { const b = document.createElement('button'); b.className = 'mini'; b.textContent = '이름 짓기'; b.onclick = () => { const n = prompt('파트너 이름 (8글자까지)', pname()); if (n && n.trim()) { S.pnames[k] = n.trim().slice(0, 8); renderPanel(); saveSoon(); } }; row.appendChild(b); }
+      else { const b = document.createElement('button'); b.className = 'mini'; b.textContent = '이름 짓기'; b.onclick = () => askName(`${PARTNERS[k].name} 이름 짓기`, pname(), n => { S.pnames[k] = n; renderPanel(); updStat(); save(); }); row.appendChild(b); }
       d.appendChild(row); g.appendChild(d);
     }
     body.appendChild(g);
@@ -868,6 +876,9 @@ function renderPanel() {
     d.innerHTML = `<div class="t">${rk.name}</div><p>${S.name || '꼬마 퇴마사'} · 승급 ${S.prestiges}번 · ✨별가루 ${fmt(S.stars)}</p>
       <p>별가루 하나마다 모든 피해와 영혼구슬 +15%<br>지금 보너스: <b>+${fmt(S.stars * 15)}%</b></p>
       ${next ? `<p class="s">승급 ${next.n}번이면 <b>${next.name}</b>! (옷 색이 바뀌어요)</p>` : '<p>최고 등급이에요! 👑</p>'}`;
+    const nb = document.createElement('button'); nb.className = 'mini'; nb.textContent = '✏️ 내 이름 바꾸기';
+    nb.onclick = () => askName('내 퇴마사 이름', S.name || '꼬마 퇴마사', n => { S.name = n; renderPanel(); save(); });
+    d.appendChild(nb);
     body.appendChild(d);
     const d2 = document.createElement('div'); d2.className = 'big';
     d2.innerHTML = `<p><b>승급 수련</b><br>1단계부터 다시 시작하지만, 별가루를 받아 영원히 강해져요.<br>도감 친구, 파트너, 이름은 그대로예요.</p>
@@ -910,6 +921,21 @@ function msg(title, html, btns) {
   (btns || [['좋아요!', null]]).forEach(([l, f, sec]) => { const b = document.createElement('button'); b.className = 'btn' + (sec ? ' sec' : ''); b.textContent = l; b.onclick = () => { $('o-msg').classList.remove('show'); sfx('click'); if (f) f(); }; box.appendChild(b); });
   $('o-msg').classList.add('show');
 }
+
+// ---------- 이름 짓기 창 ----------
+let nameCb = null;
+function askName(title, cur, cb) {
+  nameCb = cb; $('nT').textContent = title; const inp = $('nIn'); inp.value = cur;
+  $('o-name').classList.add('show'); setTimeout(() => { inp.focus(); inp.select(); }, 50);
+}
+function closeName(ok) {
+  const v = $('nIn').value.trim().slice(0, 8); $('nIn').blur(); $('o-name').classList.remove('show');
+  if (ok && v && nameCb) { nameCb(v); sfx('buy'); } nameCb = null;
+}
+$('nOk').onclick = () => closeName(true);
+$('nNo').onclick = () => closeName(false);
+$('nIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' && !e.isComposing) closeName(true); });
+$('nmIn').addEventListener('keydown', e => e.stopPropagation());
 
 // ---------- 오프라인 보상 ----------
 function awayGain(sec) {
