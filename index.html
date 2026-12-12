@@ -99,6 +99,16 @@ input.nm{font:inherit;font-size:1.05rem;border:3px solid #e7c9a6;border-radius:.
 .gp .em{font-size:4rem;flex:none}
 .pg{margin:.4rem 0;font-weight:800;color:#a596cf}
 #rot{display:none}
+.gsel{display:flex;gap:.4rem;justify-content:center;margin:.3rem 0}
+.gsel button{border:3px solid #ecd8bf;background:#fff;border-radius:.8rem;padding:.25rem .9rem;font-weight:800;font-size:.95rem}
+.gsel button.on{border-color:#8e6fd8;background:#f3edff;color:#5d43a3}
+.cgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:.4rem;margin:.3rem 0}
+.cgrid .pc{cursor:pointer;padding:.25rem}
+.cgrid .pc canvas{aspect-ratio:130/150;max-width:5.6rem}
+#clsBox .cgrid{grid-template-columns:repeat(6,1fr)}
+@media (max-aspect-ratio:1/1){#clsBox .cgrid{grid-template-columns:repeat(3,1fr)}}
+.cgrid .pc b{font-size:.78rem}
+.cgrid .pc span{font-size:.66rem}
 input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:default;touch-action:auto}
 @media (orientation:portrait){#app{flex-direction:column}#panel{width:auto;height:46%;border-left:0;border-top:4px solid #e7c9a6;padding-right:0}#tabs{padding-top:.4rem}#field #hud{padding-top:max(.4rem,env(safe-area-inset-top))}}
 </style>
@@ -133,6 +143,8 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
   <p class="s">장난꾸러기 요괴들을 부적으로 정화해서 친구로 만들어요!</p>
   <div id="newBox">
     <p style="margin-top:.6rem"><b>내 퇴마사 이름</b><br><input class="nm" id="nmIn" maxlength="8" placeholder="꼬마 퇴마사"></p>
+    <p><b>어떤 퇴마사가 될까요?</b></p>
+    <div id="clsBox"></div>
     <p><b>함께할 파트너를 골라요</b></p>
     <div class="choose" id="chooseBox"></div>
     <button class="btn" id="startBtn">시작하기!</button>
@@ -166,6 +178,13 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
   <p><input class="nm" id="nIn" maxlength="8" autocomplete="off" enterkeyhint="done"></p>
   <p class="s">8글자까지 쓸 수 있어요</p>
   <button class="btn" id="nOk">저장</button><button class="btn sec" id="nNo">취소</button>
+</div></div>
+
+<div class="ov" id="o-cls"><div class="card">
+  <h2>퇴마사 바꾸기</h2>
+  <p class="s">언제든 바꿀 수 있어요. 진행은 그대로예요.</p>
+  <div id="clsBox2"></div>
+  <button class="btn" id="cOk">이걸로 할래요</button><button class="btn sec" id="cNo">취소</button>
 </div></div>
 
 <div class="ov" id="o-msg"><div class="card">
@@ -251,14 +270,14 @@ const BOSS_TIME = 30;
 
 // ---------- 저장 ----------
 function fresh() {
-  return {v:SAVE_V, name:'', partner:'gecko', pnames:{}, orbs:0, stars:0, stage:1, wave:1, maxStage:1, best:1, farm:false,
+  return {v:SAVE_V, name:'', cls:'tal', gen:'m', partner:'gecko', pnames:{}, orbs:0, stars:0, stage:1, wave:1, maxStage:1, best:1, farm:false,
     up:{tap:0, par:1, crit:0, luck:0}, dex:{}, purified:0, prestiges:0, music:true, sfx:true, last:Date.now(), started:false, guide:false, amt:1, cds:{}};
 }
 // 게임 버전과 저장 형식 버전
 // - 새 버전을 올려도 SAVE_V가 같으면 진행(localStorage)은 그대로 이어져요. 새로 생긴 항목은 fresh()의 기본값으로 채워져요.
 // - 예전 저장과 맞지 않게 바꿨다면 SAVE_V를 올려요. 옮길 수 있으면 MIGRATE[예전 버전]에 변환을 넣고,
 //   변환이 없거나 저장이 망가졌으면 처음부터 시작해요(예전 저장은 exorcistGrow.v1.old에 백업).
-const GAME_VER = '1.4';
+const GAME_VER = '1.5';
 const SAVE_V = 1;
 const MIGRATE = {
   // 예: 1: s => { s.newThing = 0; s.v = 2; return s; },
@@ -302,10 +321,13 @@ let buffs = {rain:0, bell:0, luck:0};
 function allMult() { return (1 + 0.15 * S.stars) * (1 + 0.05 * dexCount()) * (buffs.bell > 0 ? 3 : 1); }
 function tapBase(t) { return (1 + t) * Math.pow(1.04, t) * Math.pow(2, Math.floor(t / 25)); }
 function parBase(p) { return p <= 0 ? 0 : p * 1.6 * Math.pow(1.045, p) * Math.pow(2, Math.floor(p / 25)); }
-const tapDmg = () => tapBase(S.up.tap) * allMult();
-const parDps = () => parBase(S.up.par) * allMult() * (S.partner === 'gecko' ? 1.25 : 1);
+const tapDmg = () => tapBase(S.up.tap) * allMult() * (S.cls === 'tal' ? 1.2 : 1);
+const parDps = () => parBase(S.up.par) * allMult() * (S.partner === 'gecko' ? 1.25 : 1) * (S.cls === 'fan' ? 1.3 : 1);
+const critMul = () => S.cls === 'star' ? 4 : 3;
+const bossMax = () => BOSS_TIME + (S.cls === 'ink' ? 10 : 0);
+const cdOf = sk => sk.cd * (S.cls === 'bell' ? 0.7 : 1);
 const critChance = () => Math.min(0.6, 0.05 + 0.01 * S.up.crit + (S.partner === 'cat' ? 0.1 : 0));
-const goldMult = () => (1 + 0.1 * S.up.luck) * (S.partner === 'dog' ? 1.25 : 1) * (1 + 0.15 * S.stars) * (buffs.luck > 0 ? 3 : 1);
+const goldMult = () => (1 + 0.1 * S.up.luck) * (S.partner === 'dog' ? 1.25 : 1) * (S.cls === 'flower' ? 1.2 : 1) * (1 + 0.15 * S.stars) * (buffs.luck > 0 ? 3 : 1);
 const bossMult = boss => boss && S.partner === 'snake' ? 1.5 : 1;
 const UPS = {
   tap:  {em:'📜', name:'부적 힘', base:6, g:1.085, max:1e9},
@@ -541,46 +563,116 @@ function drawMotes(time, dt) {
 }
 
 // --- 퇴마사 ---
-function drawExorcist(c, x, y, k, time, atk, rank) {
+const CLASSES = [
+  {id:'tal', name:'부적 퇴마사', em:'📜', ab:'탭 피해 +20%', band:'#c94f5c', hair:'#3d2c3e', proj:'tal'},
+  {id:'bell', name:'방울 퇴마사', em:'🔔', ab:'스킬 대기 시간 -30%', band:'#e0a800', hair:'#4a3328', proj:'note'},
+  {id:'flower', name:'꽃잎 퇴마사', em:'🌸', ab:'영혼구슬 +20%', band:'#ff7fa8', hair:'#6b4430', proj:'petal'},
+  {id:'star', name:'별빛 퇴마사', em:'⭐', ab:'치명타 피해 3배 → 4배', band:'#6c7cff', hair:'#2e3560', proj:'star2'},
+  {id:'ink', name:'먹물 퇴마사', em:'🖌️', ab:'보스 시간 +10초', band:'#4a4a5e', hair:'#222230', proj:'ink'},
+  {id:'fan', name:'바람 퇴마사', em:'🍃', ab:'파트너 자동 공격 +30%', band:'#2fb391', hair:'#3b2f2a', proj:'wind'},
+];
+const CLS = Object.fromEntries(CLASSES.map(c => [c.id, c]));
+function star5(c, x, y, r, col) { c.fillStyle = col; c.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5 - Math.PI / 2, rr = i % 2 ? r * 0.45 : r; c.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr); } c.closePath(); c.fill(); }
+function blossom(c, x, y, r, col) { for (let i = 0; i < 5; i++) { const a = i * Math.PI * 0.4; ell(c, x + Math.cos(a) * r * 0.6, y + Math.sin(a) * r * 0.6, r * 0.5, r * 0.5, col); } ell(c, x, y, r * 0.3, r * 0.3, '#ffe066'); }
+function drawTool(c, k, id) {
+  const wood = '#8a5a3c';
+  if (id === 'bell') {
+    c.strokeStyle = wood; c.lineWidth = 4 * k; c.beginPath(); c.moveTo(0, 10 * k); c.lineTo(0, -36 * k); c.stroke();
+    for (const [bx, by] of [[0, -42], [-6, -36], [6, -36]]) { ell(c, bx * k, by * k, 5 * k, 5 * k, '#ffd54a'); ell(c, bx * k - 1.5 * k, by * k - 1.5 * k, 1.6 * k, 1.6 * k, '#fff6c0'); }
+    c.fillStyle = '#ff6f91'; c.beginPath(); c.moveTo(0, -30 * k); c.lineTo(-7 * k, -18 * k); c.lineTo(3 * k, -20 * k); c.fill();
+  } else if (id === 'tal') {
+    c.strokeStyle = wood; c.lineWidth = 4 * k; c.beginPath(); c.moveTo(0, 10 * k); c.lineTo(0, -40 * k); c.stroke();
+    ell(c, 0, -42 * k, 4 * k, 4 * k, '#ffd54a');
+    c.fillStyle = '#fff1a8'; c.fillRect(2 * k, -40 * k, 12 * k, 22 * k); c.strokeStyle = '#d0453f'; c.lineWidth = 1.6 * k;
+    c.beginPath(); c.moveTo(5 * k, -36 * k); c.lineTo(11 * k, -32 * k); c.lineTo(5 * k, -28 * k); c.lineTo(11 * k, -24 * k); c.stroke();
+  } else if (id === 'flower') {
+    c.strokeStyle = '#7a4a2e'; c.lineWidth = 3.5 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 10 * k); c.quadraticCurveTo(-4 * k, -14 * k, 2 * k, -36 * k); c.moveTo(-1 * k, -16 * k); c.lineTo(-10 * k, -26 * k); c.stroke();
+    blossom(c, 2 * k, -38 * k, 8 * k, '#ffb3cf'); blossom(c, -11 * k, -28 * k, 6 * k, '#ffc9dc'); blossom(c, 8 * k, -24 * k, 5 * k, '#ff9fc0');
+  } else if (id === 'star') {
+    c.strokeStyle = '#ff9fd0'; c.lineWidth = 3.5 * k; c.beginPath(); c.moveTo(0, 10 * k); c.lineTo(0, -32 * k); c.stroke();
+    star5(c, 0, -40 * k, 11 * k, '#ffd43b'); star5(c, 0, -40 * k, 5 * k, '#fff6c0');
+    c.fillStyle = '#b9c2ff'; ell(c, -10 * k, -50 * k, 1.8 * k, 1.8 * k, '#fff'); ell(c, 11 * k, -30 * k, 1.5 * k, 1.5 * k, '#fff');
+  } else if (id === 'ink') {
+    c.strokeStyle = '#a5683f'; c.lineWidth = 6 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(0, 12 * k); c.lineTo(0, -26 * k); c.stroke();
+    c.fillStyle = '#fff'; c.fillRect(-4 * k, -30 * k, 8 * k, 4 * k);
+    c.fillStyle = '#2b2b38'; c.beginPath(); c.moveTo(-5 * k, -30 * k); c.quadraticCurveTo(-6 * k, -42 * k, 0, -50 * k); c.quadraticCurveTo(6 * k, -42 * k, 5 * k, -30 * k); c.fill();
+  } else if (id === 'fan') {
+    c.strokeStyle = wood; c.lineWidth = 3 * k; c.beginPath(); c.moveTo(0, 10 * k); c.lineTo(0, -14 * k); c.stroke();
+    for (let i = 0; i < 6; i++) {
+      const a0 = -Math.PI * 0.9 + i * Math.PI * 0.8 / 6, a1 = a0 + Math.PI * 0.8 / 6;
+      c.fillStyle = i % 2 ? '#bff0de' : '#e8fff6'; c.beginPath(); c.moveTo(0, -12 * k); c.arc(0, -12 * k, 26 * k, a0, a1); c.closePath(); c.fill();
+    }
+    c.strokeStyle = '#2fb391'; c.lineWidth = 1.5 * k; c.beginPath(); c.arc(0, -12 * k, 26 * k, -Math.PI * 0.9, -Math.PI * 0.1); c.stroke();
+    c.fillStyle = '#2fb391'; c.beginPath(); c.ellipse(4 * k, -28 * k, 6 * k, 2.5 * k, -0.6, 0, 7); c.fill();
+  }
+}
+function drawExorcist(c, x, y, k, time, atk, rank, clsId, gen) {
+  const cls = CLS[clsId] || CLASSES[0], girl = gen === 'f', hair = cls.hair;
   const bob = Math.sin(time * 3) * 2 * k;
   ell(c, x, y, 34 * k, 7 * k, 'rgba(0,0,0,.18)');
   c.save(); c.translate(x, y + bob * 0.3);
-  // 발
   ell(c, -11 * k, -3 * k, 9 * k, 5 * k, '#5b4a6b'); ell(c, 11 * k, -3 * k, 9 * k, 5 * k, '#5b4a6b');
-  // 도포
-  c.fillStyle = rank.robe; c.beginPath(); c.moveTo(-28 * k, -4 * k); c.quadraticCurveTo(-24 * k, -40 * k, -16 * k, -56 * k); c.lineTo(16 * k, -56 * k); c.quadraticCurveTo(24 * k, -40 * k, 28 * k, -4 * k); c.quadraticCurveTo(0, 2 * k, -28 * k, -4 * k); c.fill();
-  c.fillStyle = rank.trim; c.fillRect(-27 * k, -12 * k, 54 * k, 5 * k);
-  // 동정(흰 깃)
-  c.strokeStyle = '#fff'; c.lineWidth = 5 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10 * k, -55 * k); c.lineTo(3 * k, -36 * k); c.lineTo(11 * k, -55 * k); c.stroke();
-  // 고름
-  c.fillStyle = '#ff6f91'; ell(c, 4 * k, -34 * k, 4 * k, 3 * k, '#ff6f91'); c.fillRect(2 * k, -34 * k, 3 * k, 14 * k);
-  // 왼팔
-  c.fillStyle = rank.robe; ell(c, -24 * k, -34 * k, 8 * k, 13 * k, rank.robe); ell(c, -26 * k, -22 * k, 6 * k, 6 * k, '#ffe1c6');
-  // 오른팔 + 방울 지팡이
+  // 도포 / 치마
+  const wb = girl ? 33 : 28;
+  c.fillStyle = rank.robe; c.beginPath(); c.moveTo(-wb * k, -4 * k); c.quadraticCurveTo(-24 * k, -40 * k, -16 * k, -56 * k); c.lineTo(16 * k, -56 * k); c.quadraticCurveTo(24 * k, -40 * k, wb * k, -4 * k); c.quadraticCurveTo(0, 2 * k, -wb * k, -4 * k); c.fill();
+  if (girl) { // 짧은 저고리 + 치마 무늬
+    c.fillStyle = shade(rank.robe, 0.45); c.beginPath(); c.moveTo(-20 * k, -36 * k); c.quadraticCurveTo(-18 * k, -48 * k, -16 * k, -56 * k); c.lineTo(16 * k, -56 * k); c.quadraticCurveTo(18 * k, -48 * k, 20 * k, -36 * k); c.quadraticCurveTo(0, -32 * k, -20 * k, -36 * k); c.fill();
+    c.fillStyle = rank.trim; c.fillRect(-31 * k, -11 * k, 62 * k, 4 * k);
+    for (const fx of [-16, 0, 16]) blossom(c, fx * k, -20 * k, 3 * k, 'rgba(255,255,255,.55)');
+  } else c.fillStyle = rank.trim, c.fillRect(-27 * k, -12 * k, 54 * k, 5 * k);
+  c.strokeStyle = '#fff'; c.lineWidth = 5 * k; c.lineCap = 'round'; c.beginPath(); c.moveTo(-10 * k, -55 * k); c.lineTo(3 * k, -38 * k); c.lineTo(11 * k, -55 * k); c.stroke();
+  ell(c, 4 * k, -36 * k, 4 * k, 3 * k, cls.band); c.fillStyle = cls.band; c.fillRect(2 * k, -36 * k, 3 * k, 14 * k);
+  ell(c, -24 * k, -34 * k, 8 * k, 13 * k, girl ? shade(rank.robe, 0.45) : rank.robe); ell(c, -26 * k, -22 * k, 6 * k, 6 * k, '#ffe1c6');
   const sw = atk > 0 ? Math.sin(atk * Math.PI) : 0;
-  c.save(); c.translate(22 * k, -42 * k); c.rotate(-0.5 + sw * 1.4);
-  c.strokeStyle = '#8a5a3c'; c.lineWidth = 4 * k; c.beginPath(); c.moveTo(0, 10 * k); c.lineTo(0, -36 * k); c.stroke();
-  for (const [bx, by] of [[0, -42], [-6, -36], [6, -36]]) { ell(c, bx * k, by * k, 5 * k, 5 * k, '#ffd54a'); ell(c, bx * k - 1.5 * k, by * k - 1.5 * k, 1.6 * k, 1.6 * k, '#fff6c0'); }
-  c.fillStyle = '#ff6f91'; c.beginPath(); c.moveTo(0, -30 * k); c.lineTo(-7 * k, -18 * k); c.lineTo(3 * k, -20 * k); c.fill();
-  ell(c, 0, 2 * k, 8 * k, 12 * k, rank.robe); ell(c, 0, 10 * k, 6 * k, 6 * k, '#ffe1c6');
-  c.restore();
   // 머리
+  c.save();
   c.translate(0, -84 * k + bob);
+  if (girl) { // 긴 머리(뒤) + 댕기
+    c.fillStyle = hair; rrect(c, -33 * k, -14 * k, 66 * k, 54 * k, 22 * k); c.fill();
+    c.fillStyle = cls.band; c.beginPath(); c.moveTo(-30 * k, 34 * k); c.lineTo(-40 * k, 46 * k); c.lineTo(-30 * k, 44 * k); c.lineTo(-22 * k, 50 * k); c.closePath(); c.fill();
+  }
   ell(c, 0, 0, 31 * k, 29 * k, '#ffe1c6');
-  // 머리카락
-  c.fillStyle = '#3d2c3e'; c.beginPath(); c.arc(0, -2 * k, 32 * k, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(20 * k, -14 * k, 8 * k, -10 * k); c.quadraticCurveTo(0, -18 * k, -10 * k, -9 * k); c.quadraticCurveTo(-22 * k, -14 * k, -31 * k, 2 * k); c.fill();
-  ell(c, 0, -34 * k, 11 * k, 9 * k, '#3d2c3e');
-  c.fillStyle = '#ff6f91'; rrect(c, -8 * k, -28 * k, 16 * k, 5 * k, 2 * k); c.fill();
-  // 머리띠 부적
-  c.fillStyle = '#c94f5c'; c.fillRect(-30 * k, -14 * k, 60 * k, 5 * k);
-  c.fillStyle = '#fff1a8'; c.fillRect(-6 * k, -18 * k, 12 * k, 14 * k); c.strokeStyle = '#d0453f'; c.lineWidth = 1.5 * k; c.beginPath(); c.moveTo(-3 * k, -15 * k); c.lineTo(3 * k, -12 * k); c.lineTo(-3 * k, -9 * k); c.lineTo(3 * k, -6 * k); c.stroke();
-  // 얼굴
+  c.fillStyle = hair; c.beginPath(); c.arc(0, -2 * k, 32 * k, Math.PI * 1.02, Math.PI * 1.98); c.quadraticCurveTo(20 * k, -14 * k, 8 * k, -10 * k); c.quadraticCurveTo(0, -18 * k, -10 * k, -9 * k); c.quadraticCurveTo(-22 * k, -14 * k, -31 * k, 2 * k); c.fill();
+  if (girl) {
+    ell(c, -30 * k, 8 * k, 6 * k, 16 * k, hair); ell(c, 30 * k, 8 * k, 6 * k, 16 * k, hair);
+    // 리본
+    c.fillStyle = cls.band; c.beginPath(); c.moveTo(18 * k, -26 * k); c.lineTo(8 * k, -36 * k); c.lineTo(8 * k, -18 * k); c.closePath(); c.moveTo(18 * k, -26 * k); c.lineTo(30 * k, -36 * k); c.lineTo(30 * k, -18 * k); c.closePath(); c.fill();
+    ell(c, 18 * k, -26 * k, 3.5 * k, 3.5 * k, shade(cls.band, -0.2));
+  } else {
+    ell(c, 0, -34 * k, 11 * k, 9 * k, hair);
+    c.fillStyle = cls.band; rrect(c, -8 * k, -28 * k, 16 * k, 5 * k, 2 * k); c.fill();
+  }
+  // 머리띠 + 문양
+  c.fillStyle = cls.band; c.fillRect(-30 * k, -14 * k, 60 * k, 5 * k);
+  const ex = girl ? -12 * k : 0;
+  if (cls.id === 'tal' || cls.id === 'ink') { c.fillStyle = cls.id === 'tal' ? '#fff1a8' : '#fff'; c.fillRect(ex - 6 * k, -18 * k, 12 * k, 14 * k); c.strokeStyle = cls.id === 'tal' ? '#d0453f' : '#2b2b38'; c.lineWidth = 1.5 * k; c.beginPath(); c.moveTo(ex - 3 * k, -15 * k); c.lineTo(ex + 3 * k, -12 * k); c.lineTo(ex - 3 * k, -9 * k); c.lineTo(ex + 3 * k, -6 * k); c.stroke(); }
+  else if (cls.id === 'bell') { ell(c, ex, -11 * k, 5.5 * k, 5.5 * k, '#ffd54a'); ell(c, ex - 1.5 * k, -13 * k, 1.8 * k, 1.8 * k, '#fff6c0'); }
+  else if (cls.id === 'flower') blossom(c, ex, -11 * k, 6 * k, '#ffb3cf');
+  else if (cls.id === 'star') star5(c, ex, -11 * k, 7 * k, '#ffd43b');
+  else if (cls.id === 'fan') { c.fillStyle = '#bff0de'; c.beginPath(); c.ellipse(ex, -11 * k, 7 * k, 3.5 * k, -0.5, 0, 7); c.fill(); }
   const blink = (time % 4) < 0.12;
   if (blink) { c.strokeStyle = '#3d2c3e'; c.lineWidth = 2.5 * k; c.beginPath(); c.moveTo(-15 * k, 6 * k); c.lineTo(-7 * k, 6 * k); c.moveTo(7 * k, 6 * k); c.lineTo(15 * k, 6 * k); c.stroke(); }
-  else { ell(c, -11 * k, 5 * k, 4.5 * k, 6 * k, '#3d2c3e'); ell(c, 11 * k, 5 * k, 4.5 * k, 6 * k, '#3d2c3e'); ell(c, -9.5 * k, 3 * k, 1.8 * k, 2 * k, '#fff'); ell(c, 12.5 * k, 3 * k, 1.8 * k, 2 * k, '#fff'); }
+  else {
+    ell(c, -11 * k, 5 * k, 4.5 * k, 6 * k, '#3d2c3e'); ell(c, 11 * k, 5 * k, 4.5 * k, 6 * k, '#3d2c3e'); ell(c, -9.5 * k, 3 * k, 1.8 * k, 2 * k, '#fff'); ell(c, 12.5 * k, 3 * k, 1.8 * k, 2 * k, '#fff');
+    if (girl) { c.strokeStyle = '#3d2c3e'; c.lineWidth = 1.6 * k; c.beginPath(); c.moveTo(-15 * k, 1 * k); c.lineTo(-18 * k, -1 * k); c.moveTo(15 * k, 1 * k); c.lineTo(18 * k, -1 * k); c.stroke(); }
+  }
   ell(c, -19 * k, 13 * k, 6 * k, 3.5 * k, 'rgba(255,130,150,.5)'); ell(c, 19 * k, 13 * k, 6 * k, 3.5 * k, 'rgba(255,130,150,.5)');
   c.strokeStyle = '#3d2c3e'; c.lineWidth = 2 * k; c.beginPath(); if (atk > 0) { ell(c, 0, 14 * k, 3.5 * k, 4 * k, '#c94f5c'); } else { c.arc(0, 12 * k, 4 * k, 0.15 * Math.PI, 0.85 * Math.PI); c.stroke(); }
   c.restore();
+  // 오른팔 + 도구 (머리 앞에 그려서 가려지지 않게)
+  c.save(); c.translate(24 * k, -40 * k); c.rotate(0.35 + sw * 0.9);
+  drawTool(c, k, cls.id);
+  ell(c, 0, 2 * k, 8 * k, 12 * k, girl ? shade(rank.robe, 0.45) : rank.robe); ell(c, 0, 10 * k, 6 * k, 6 * k, '#ffe1c6');
+  c.restore();
+  c.restore();
+}
+function drawProj(c, kind, k, f, crit) {
+  if (kind === 'tal') { c.rotate(f * 12); c.fillStyle = crit ? '#ffe0f0' : '#fff1a8'; c.fillRect(-6 * k, -10 * k, 12 * k, 20 * k); c.strokeStyle = '#d0453f'; c.lineWidth = 1.8 * k; c.beginPath(); c.moveTo(-3 * k, -6 * k); c.lineTo(3 * k, -2 * k); c.lineTo(-3 * k, 2 * k); c.lineTo(3 * k, 6 * k); c.stroke(); }
+  else if (kind === 'note') { c.rotate(Math.sin(f * 10) * 0.4); c.fillStyle = crit ? '#ff6f91' : '#f2a900'; ell(c, -3 * k, 6 * k, 6 * k, 4.5 * k); c.fillRect(1.5 * k, -12 * k, 2.5 * k, 18 * k); c.beginPath(); c.moveTo(4 * k, -12 * k); c.quadraticCurveTo(12 * k, -8 * k, 9 * k, -1 * k); c.lineTo(4 * k, -6 * k); c.fill(); }
+  else if (kind === 'petal') { c.rotate(f * 9); for (let i = 0; i < 3; i++) { c.save(); c.rotate(i * 2.1); c.fillStyle = crit ? '#ff5d8f' : '#ffb3cf'; c.beginPath(); c.ellipse(0, -6 * k, 4 * k, 7 * k, 0, 0, 7); c.fill(); c.restore(); } }
+  else if (kind === 'star2') { c.rotate(f * 8); star5(c, 0, 0, 11 * k, crit ? '#ff8fd0' : '#ffd43b'); star5(c, 0, 0, 5 * k, '#fff6c0'); }
+  else if (kind === 'ink') { ell(c, 0, 0, 8 * k, 7 * k, '#2b2b38'); ell(c, -8 * k, 4 * k, 3 * k, 3 * k, '#2b2b38'); ell(c, -2.5 * k, -2.5 * k, 2.2 * k, 2.2 * k, crit ? '#ff8fb1' : '#fff'); }
+  else if (kind === 'wind') { c.rotate(f * 14); c.strokeStyle = crit ? '#ff8fb1' : '#5fd6b4'; c.lineWidth = 3 * k; c.lineCap = 'round'; c.beginPath(); c.arc(0, 0, 9 * k, 0, Math.PI * 1.4); c.stroke(); c.fillStyle = '#2fb391'; c.beginPath(); c.ellipse(9 * k, 0, 5 * k, 2.4 * k, 0.6, 0, 7); c.fill(); }
 }
 
 // --- 파트너 ---
@@ -726,7 +818,7 @@ function spawn() {
   const reg = regionOf(S.stage), boss = isBossWave();
   const def = boss ? BOSSES[reg] : pickSpirit(reg), L = curL(), max = hpOf(L, boss);
   E = {def, hp:max, max, boss, t:0, state:'in', st:0, hit:0, L};
-  if (boss) { bossTime = BOSS_TIME; sfx('boss'); musicSet(BOSS_TRACK); toast(`👑 보스 ${def.name} 등장!`); }
+  if (boss) { bossTime = bossMax(); sfx('boss'); musicSet(BOSS_TRACK); toast(`👑 보스 ${def.name} 등장!`); }
   else musicSet(TRACKS[reg]);
   updHud();
 }
@@ -769,8 +861,8 @@ function throwTalisman(auto) {
   if (!E || E.state !== 'alive') return;
   const p = pos();
   const crit = Math.random() < critChance();
-  const dmg = tapDmg() * (crit ? 3 : 1) * bossMult(E.boss);
-  projs.push({x:p.px + 20 * K, y:GY - 120 * K, tx:p.ex + (Math.random() - 0.5) * 20 * K, ty:p.ey + (Math.random() - 0.5) * 20 * K, t:0, d:0.16, dmg, crit, kind:'tal'});
+  const dmg = tapDmg() * (crit ? critMul() : 1) * bossMult(E.boss);
+  projs.push({x:p.px + 20 * K, y:GY - 120 * K, tx:p.ex + (Math.random() - 0.5) * 20 * K, ty:p.ey + (Math.random() - 0.5) * 20 * K, t:0, d:0.16, dmg, crit, kind:(CLS[S.cls] || CLASSES[0]).proj});
   if (!auto) atkAnim = 1; sfx('throw');
 }
 let lastTap = 0;
@@ -796,7 +888,7 @@ function useSkill(i) {
   audioInit(); const sk = SKILLS[i], now = Date.now();
   if (S.maxStage < sk.un) { toast(`${sk.em} ${sk.name}: ${sk.un}단계에서 열려요`); return; }
   if ((S.cds[sk.id] || 0) > now) { toast(`${sk.name}: 아직 준비 중이에요`); return; }
-  S.cds[sk.id] = now + sk.cd * 1000; buffs[sk.id] = sk.dur;
+  S.cds[sk.id] = now + cdOf(sk) * 1000; buffs[sk.id] = sk.dur;
   sfx(sk.id === 'bell' ? 'bell' : 'skill'); toast(`${sk.em} ${sk.name}!`); updStat();
 }
 function updSkills() {
@@ -805,7 +897,7 @@ function updSkills() {
     const b = skillEls[i]; if (!b) return;
     const lock = S.maxStage < sk.un, left = Math.max(0, ((S.cds[sk.id] || 0) - now) / 1000);
     b.classList.toggle('lock', lock); b.classList.toggle('act', buffs[sk.id] > 0);
-    b.querySelector('.cd').style.setProperty('--p', lock ? 0 : buffs[sk.id] > 0 ? 0 : left / sk.cd);
+    b.querySelector('.cd').style.setProperty('--p', lock ? 0 : buffs[sk.id] > 0 ? 0 : Math.min(1, left / cdOf(sk)));
     b.querySelector('.t').textContent = lock ? `🔒${sk.un}` : buffs[sk.id] > 0 ? Math.ceil(buffs[sk.id]) : left > 0 ? Math.ceil(left) : '';
   });
 }
@@ -856,7 +948,7 @@ function renderPanel() {
         b.textContent = `${k === 'par' ? pname() + ' 훈련' : u.name} Lv.${lv}`;
         sp.textContent = k === 'tap' ? `부적 한 장에 ${fmt(tapDmg())} · 25레벨마다 2배!`
           : k === 'par' ? (lv ? `저절로 초당 ${fmt(parDps())} 정화 · 25레벨마다 2배!` : `${PARTNERS[S.partner].name} ${ga(pname())} 같이 싸워요!`)
-          : k === 'crit' ? `치명타 확률 ${Math.round(critChance() * 100)}% (치명타는 3배)`
+          : k === 'crit' ? `치명타 확률 ${Math.round(critChance() * 100)}% (치명타는 ${critMul()}배)`
           : `영혼구슬 +${Math.round(S.up.luck * 10)}%`;
         if (lv >= u.max) { btn.disabled = true; btn.innerHTML = '최고!'; return; }
         const {n, sum} = bulk(k);
@@ -904,12 +996,13 @@ function renderPanel() {
   } else if (tab === 'rank') {
     const rk = rankOf(), gain = starsIfPrestige(), next = RANKS.find(r => r.n > S.prestiges);
     const d = document.createElement('div'); d.className = 'big';
-    d.innerHTML = `<div class="t">${rk.name}</div><p>${S.name || '꼬마 퇴마사'} · 승급 ${S.prestiges}번 · ✨별가루 ${fmt(S.stars)}</p>
+    d.innerHTML = `<div class="t">${rk.name}</div><p>${S.name || '꼬마 퇴마사'} · ${CLS[S.cls].em} ${CLS[S.cls].name} (${S.gen === 'f' ? '여자' : '남자'})<br><span class="s">능력: ${CLS[S.cls].ab}</span></p><p>승급 ${S.prestiges}번 · ✨별가루 ${fmt(S.stars)}</p>
       <p>별가루 하나마다 모든 피해와 영혼구슬 +15%<br>지금 보너스: <b>+${fmt(S.stars * 15)}%</b></p>
       ${next ? `<p class="s">승급 ${next.n}번이면 <b>${next.name}</b>! (옷 색이 바뀌어요)</p>` : '<p>최고 등급이에요! 👑</p>'}`;
     const nb = document.createElement('button'); nb.className = 'mini'; nb.textContent = '✏️ 내 이름 바꾸기';
     nb.onclick = () => askName('내 퇴마사 이름', S.name || '꼬마 퇴마사', n => { S.name = n; renderPanel(); save(); });
-    d.appendChild(nb);
+    const cb = document.createElement('button'); cb.className = 'mini'; cb.textContent = '🔄 퇴마사 바꾸기'; cb.style.marginLeft = '.3rem'; cb.onclick = () => openClsEdit();
+    d.appendChild(nb); d.appendChild(cb);
     body.appendChild(d);
     const d2 = document.createElement('div'); d2.className = 'big';
     d2.innerHTML = `<p><b>승급 수련</b><br>1단계부터 다시 시작하지만, 별가루를 받아 영원히 강해져요.<br>도감 친구, 파트너, 이름은 그대로예요.</p>
@@ -953,6 +1046,28 @@ function msg(title, html, btns) {
   $('o-msg').classList.add('show');
 }
 
+// ---------- 퇴마사 고르기 ----------
+function buildClsPicker(box, st) {
+  box.innerHTML = '';
+  const g = document.createElement('div'); g.className = 'gsel';
+  [['m', '👦 남자'], ['f', '👧 여자']].forEach(([v, l]) => { const b = document.createElement('button'); b.textContent = l; b.className = st.gen === v ? 'on' : ''; b.onclick = () => { st.gen = v; audioInit(); sfx('click'); buildClsPicker(box, st); }; g.appendChild(b); });
+  box.appendChild(g);
+  const grid = document.createElement('div'); grid.className = 'cgrid';
+  for (const cl of CLASSES) {
+    const d = document.createElement('div'); d.className = 'pc' + (st.cls === cl.id ? ' on' : '');
+    const cvs = document.createElement('canvas'); cvs.width = 130; cvs.height = 150; d.appendChild(cvs);
+    drawExorcist(cvs.getContext('2d'), 56, 146, 1.02, 0.5, 0, rankOf(), cl.id, st.gen);
+    d.insertAdjacentHTML('beforeend', `<b>${cl.em} ${cl.name}</b><span>${cl.ab}</span>`);
+    d.onclick = () => { st.cls = cl.id; audioInit(); sfx('click'); buildClsPicker(box, st); };
+    grid.appendChild(d);
+  }
+  box.appendChild(grid);
+}
+const clsPick = {cls:'tal', gen:'m'}, clsEdit = {cls:'tal', gen:'m'};
+function openClsEdit() { clsEdit.cls = S.cls; clsEdit.gen = S.gen; buildClsPicker($('clsBox2'), clsEdit); $('o-cls').classList.add('show'); }
+$('cOk').onclick = () => { S.cls = clsEdit.cls; S.gen = clsEdit.gen; $('o-cls').classList.remove('show'); sfx('buy'); toast(`${CLS[S.cls].em} ${CLS[S.cls].name}가 되었어요!`); renderPanel(); updStat(); save(); };
+$('cNo').onclick = () => $('o-cls').classList.remove('show');
+
 // ---------- 이름 짓기 창 ----------
 let nameCb = null;
 function askName(title, cur, cb) {
@@ -972,9 +1087,9 @@ $('nmIn').addEventListener('keydown', e => e.stopPropagation());
 function awayGain(sec) {
   if (sec < 30) return 0;
   sec = Math.min(sec, 8 * 3600);
-  const L = curL(), dps = parBase(S.up.par) * (1 + 0.15 * S.stars) * (1 + 0.05 * dexCount()) * (S.partner === 'gecko' ? 1.25 : 1);
+  const L = curL(), dps = parBase(S.up.par) * (1 + 0.15 * S.stars) * (1 + 0.05 * dexCount()) * (S.partner === 'gecko' ? 1.25 : 1) * (S.cls === 'fan' ? 1.3 : 1);
   const kills = sec * dps / hpOf(L, false);
-  const g = (1 + 0.1 * S.up.luck) * (S.partner === 'dog' ? 1.25 : 1) * (1 + 0.15 * S.stars);
+  const g = (1 + 0.1 * S.up.luck) * (S.partner === 'dog' ? 1.25 : 1) * (S.cls === 'flower' ? 1.2 : 1) * (1 + 0.15 * S.stars);
   return Math.floor(kills * goldOf(L, false) * g);
 }
 function giveAway(sec) {
@@ -1046,6 +1161,7 @@ function buildTitle() {
     box.appendChild(d);
   }
   const has = S.started;
+  if (!has) buildClsPicker($('clsBox'), clsPick);
   $('newBox').style.display = has ? 'none' : 'block';
   $('contBox').style.display = has ? 'block' : 'none';
   if (has) $('contTxt').innerHTML = `<b>${S.name || '꼬마 퇴마사'}</b> (${rankOf().name})<br>${REGIONS[regionOf(S.stage)].name} ${S.stage}단계 · 친구 ${dexCount()}명`;
@@ -1053,7 +1169,7 @@ function buildTitle() {
 $('startBtn').onclick = () => {
   audioInit();
   S.name = ($('nmIn').value || '').trim().slice(0, 8) || '꼬마 퇴마사';
-  S.partner = choice; S.started = true; save();
+  S.partner = choice; S.cls = clsPick.cls; S.gen = clsPick.gen; S.started = true; save();
   $('o-title').classList.remove('show'); begin();
   if (!S.guide) openGuide();
 };
@@ -1096,7 +1212,7 @@ function update(dt) {
     if (E.boss && E.state === 'alive') { bossTime -= dt; if (bossTime <= 0) bossFail(); }
   } else if (E.state === 'purify') { E.st += dt; if (E.st > 1.0) spawn(); }
   else if (E.state === 'flee') { E.st += dt; if (E.st > 0.8) spawn(); }
-  for (const p of projs) { p.t += dt; if (p.t >= p.d && !p.done) { p.done = true; if (p.kind === 'tal') { dealDamage(p.dmg, p.crit); sfx(p.crit ? 'crit' : 'hit'); if (p.crit) shake = 0.15; for (let i = 0; i < 4; i++) fx.push({k:'spark', x:p.tx, y:p.ty, vx:(Math.random() - .5) * 200, vy:(Math.random() - .5) * 200, life:0.3}); } } }
+  for (const p of projs) { p.t += dt; if (p.t >= p.d && !p.done) { p.done = true; if (p.kind !== 'star') { dealDamage(p.dmg, p.crit); sfx(p.crit ? 'crit' : 'hit'); if (p.crit) shake = 0.15; for (let i = 0; i < 4; i++) fx.push({k:'spark', x:p.tx, y:p.ty, vx:(Math.random() - .5) * 200, vy:(Math.random() - .5) * 200, life:0.3}); } } }
   projs = projs.filter(p => !p.done);
   shake = Math.max(0, shake - dt);
 }
@@ -1107,7 +1223,7 @@ function draw(dt) {
   const p = pos(), rank = rankOf();
   ctx.save();
   if (shake > 0) ctx.translate((Math.random() - 0.5) * 6 * K, (Math.random() - 0.5) * 6 * K);
-  drawExorcist(ctx, p.px, GY, K, gtime, atkAnim, rank);
+  drawExorcist(ctx, p.px, GY, K, gtime, atkAnim, rank, S.started ? S.cls : clsPick.cls, S.started ? S.gen : clsPick.gen);
   if (S.started || true) drawPartner(ctx, S.started ? S.partner : choice, p.px + 62 * K, GY + 4 * K, K * 0.95, gtime, 0);
   // 이름
   if (S.started) { ctx.font = `800 ${Math.max(11, 13 * K)}px sans-serif`; ctx.textAlign = 'center'; ctx.fillStyle = 'rgba(255,255,255,.9)'; const nm = S.name || '꼬마 퇴마사'; const w = ctx.measureText(nm).width + 14; rrect(ctx, p.px - w / 2, GY + 10 * K, w, 18 * K, 8 * K); ctx.fill(); ctx.fillStyle = '#5b3f7a'; ctx.fillText(nm, p.px, GY + 23.5 * K); }
@@ -1131,7 +1247,7 @@ function draw(dt) {
       const f = Math.max(0, E.hp / E.max); if (f > 0) { rrect(ctx, bx + 2, by + 2, Math.max(4, (bw - 4) * f), 12 * K - 4, 4 * K); ctx.fillStyle = E.boss ? '#ff6f91' : '#b48cff'; ctx.fill(); }
       if (E.boss) {
         const tw = bw, ty = by + 16 * K; rrect(ctx, bx, ty, tw, 8 * K, 4 * K); ctx.fillStyle = 'rgba(40,20,60,.45)'; ctx.fill();
-        const tf = Math.max(0, bossTime / BOSS_TIME); rrect(ctx, bx + 1, ty + 1, Math.max(3, (tw - 2) * tf), 8 * K - 2, 3 * K); ctx.fillStyle = tf < 0.3 ? '#ff5d5d' : '#ffd54a'; ctx.fill();
+        const tf = Math.max(0, bossTime / bossMax()); rrect(ctx, bx + 1, ty + 1, Math.max(3, (tw - 2) * tf), 8 * K - 2, 3 * K); ctx.fillStyle = tf < 0.3 ? '#ff5d5d' : '#ffd54a'; ctx.fill();
         ctx.fillStyle = '#fff'; ctx.font = `800 ${Math.max(10, 11 * K)}px sans-serif`; ctx.textAlign = 'left'; ctx.strokeText(`⏰ ${Math.ceil(bossTime)}초`, bx + tw + 6 * K, ty + 8 * K); ctx.fillText(`⏰ ${Math.ceil(bossTime)}초`, bx + tw + 6 * K, ty + 8 * K); ctx.textAlign = 'center';
       }
     }
@@ -1140,7 +1256,7 @@ function draw(dt) {
   for (const pr of projs) {
     const f = Math.min(1, pr.t / pr.d), x = pr.x + (pr.tx - pr.x) * f, y = pr.y + (pr.ty - pr.y) * f - Math.sin(f * Math.PI) * 40 * K;
     ctx.save(); ctx.translate(x, y);
-    if (pr.kind === 'tal') { ctx.rotate(f * 12); ctx.fillStyle = pr.crit ? '#ffe0f0' : '#fff1a8'; ctx.fillRect(-6 * K, -10 * K, 12 * K, 20 * K); ctx.strokeStyle = '#d0453f'; ctx.lineWidth = 1.8 * K; ctx.beginPath(); ctx.moveTo(-3 * K, -6 * K); ctx.lineTo(3 * K, -2 * K); ctx.lineTo(-3 * K, 2 * K); ctx.lineTo(3 * K, 6 * K); ctx.stroke(); }
+    if (pr.kind !== 'star') drawProj(ctx, pr.kind, K, f, pr.crit);
     else { ctx.rotate(f * 8); ctx.fillStyle = '#fff6a0'; ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, rr = (i % 2 ? 3 : 8) * K; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill(); }
     ctx.restore();
   }
@@ -1172,6 +1288,8 @@ function draw(dt) {
 function orbTarget() { const a = $('orbTxt').getBoundingClientRect(), f = field.getBoundingClientRect(); return {x: a.left - f.left + 18, y: a.top - f.top + a.height / 2}; }
 
 // ---------- 시작 ----------
+if (!CLS[S.cls]) S.cls = 'tal';
+if (S.gen !== 'f') S.gen = 'm';
 buildSkills(); resize(); updHud();
 buildTitle(); $('o-title').classList.add('show');
 musicSet(TRACKS[regionOf(S.stage)]);
@@ -1195,7 +1313,7 @@ window.__icon = (size, mask) => {
   const g = x.createLinearGradient(0, 0, 0, size); g.addColorStop(0, '#b48cff'); g.addColorStop(1, '#ffb0c8');
   x.fillStyle = g; x.fillRect(0, 0, size, size);
   const k = size / (mask ? 190 : 140);
-  drawExorcist(x, size * 0.5, size * 0.56 + 84 * k, k, 0.5, 0, RANKS[1]);
+  drawExorcist(x, size * 0.5, size * 0.56 + 84 * k, k, 0.5, 0, RANKS[1], 'tal', 'm');
   return c.toDataURL('image/png');
 };
 
