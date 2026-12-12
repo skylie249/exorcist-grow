@@ -153,7 +153,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
     <p id="contTxt" style="margin-top:.6rem"></p>
     <button class="btn" id="contBtn">이어하기</button>
   </div>
-  <p><button class="btn sec" id="guideBtn1">게임 방법</button></p>
+  <p><button class="btn sec" id="guideBtn1">게임 방법</button> <button class="btn sec" id="duelBtn1">⚔️ 친구와 대결</button></p>
 </div></div>
 
 <div class="ov" id="o-guide"><div class="card" style="max-width:min(36rem,96vw)">
@@ -166,7 +166,7 @@ input,textarea{-webkit-user-select:text;user-select:text;-webkit-touch-callout:d
 <div class="ov" id="o-set"><div class="card">
   <h2>설정</h2>
   <p><button class="btn sec" id="musBtn"></button><button class="btn sec" id="sfxBtn"></button></p>
-  <p><button class="btn sec" id="guideBtn2">게임 방법</button></p>
+  <p><button class="btn sec" id="guideBtn2">게임 방법</button> <button class="btn sec" id="duelBtn2">⚔️ 친구와 대결</button></p>
   <p class="s">PC: 클릭·스페이스바 = 부적 던지기, 1·2·3 = 스킬, B = 보스 도전</p>
   <p class="s" id="verTxt"></p>
   <p><button class="btn" id="setClose">계속하기</button></p>
@@ -277,7 +277,7 @@ function fresh() {
 // - 새 버전을 올려도 SAVE_V가 같으면 진행(localStorage)은 그대로 이어져요. 새로 생긴 항목은 fresh()의 기본값으로 채워져요.
 // - 예전 저장과 맞지 않게 바꿨다면 SAVE_V를 올려요. 옮길 수 있으면 MIGRATE[예전 버전]에 변환을 넣고,
 //   변환이 없거나 저장이 망가졌으면 처음부터 시작해요(예전 저장은 exorcistGrow.v1.old에 백업).
-const GAME_VER = '1.5';
+const GAME_VER = '1.6';
 const SAVE_V = 1;
 const MIGRATE = {
   // 예: 1: s => { s.newThing = 0; s.v = 2; return s; },
@@ -1127,6 +1127,20 @@ $('musBtn').onclick = () => { S.music = !S.music; if (musGain) musGain.gain.valu
 $('sfxBtn').onclick = () => { S.sfx = !S.sfx; if (sfxGain) sfxGain.gain.value = S.sfx ? 0.6 : 0; syncSetBtns(); save(); };
 $('setClose').onclick = () => { $('o-set').classList.remove('show'); };
 $('guideBtn2').onclick = () => { $('o-set').classList.remove('show'); openGuide(); };
+
+// ---------- 친구와 대결 (별도 게임: duel.nexalab.app) ----------
+// 주소가 달라서 대결 게임은 이 저장을 못 읽어요. 그래서 겉모습 정보만 주소 # 뒤에 실어 보내요(# 뒤는 서버로 안 가요).
+// 대결은 능력치가 모두 같아서 이름·종류·성별·등급 옷·파트너만 넘기면 돼요. 아직 시작 안 했으면 아무것도 안 넘겨서 기본 퇴마사만 나와요.
+const DUEL_URL = 'https://duel.nexalab.app/';
+function duelLink() {
+  if (!S.started) return DUEL_URL;
+  const r = rankOf();
+  const p = {name:S.name || '꼬마 퇴마사', cls:S.cls, gen:S.gen, partner:S.partner, pname:pname(), rank:r.name, robe:r.robe, trim:r.trim};
+  const b64 = btoa(unescape(encodeURIComponent(JSON.stringify(p)))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return DUEL_URL + '#c=' + b64;
+}
+function goDuel() { save(); location.href = duelLink(); }
+$('duelBtn1').onclick = goDuel; $('duelBtn2').onclick = goDuel;
 $('resetBtn').onclick = () => msg('정말 처음부터 할까요?', '영혼구슬, 별가루, 도감이 <b>모두 사라져요.</b>', [
   ['다 지우고 새로 시작', () => { localStorage.removeItem(SAVE_KEY); location.reload(); }], ['아니요', null, true]]);
 
@@ -1291,6 +1305,11 @@ function orbTarget() { const a = $('orbTxt').getBoundingClientRect(), f = field.
 if (!CLS[S.cls]) S.cls = 'tal';
 if (S.gen !== 'f') S.gen = 'm';
 buildSkills(); resize(); updHud();
+// 대결 게임의 "내 퇴마사 데려오기"(?toDuel=1)로 왔으면 바로 대결 게임으로 돌려보내요
+if (/[?&]toDuel=1/.test(location.search)) {
+  try { history.replaceState(null, '', location.pathname); } catch (e) {}
+  if (S.started) goDuel();
+}
 buildTitle(); $('o-title').classList.add('show');
 musicSet(TRACKS[regionOf(S.stage)]);
 requestAnimationFrame(t => { lastT = t; frame(t); });
